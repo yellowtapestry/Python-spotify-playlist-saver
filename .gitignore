@@ -1,0 +1,7 @@
+.env
+.venv
+playlist-csv/*
+.cache
+liked_songs.csv
+readme-31.05.26.md
+.idea/*
