@@ -1,22 +1,24 @@
 import csv
 import spotipy
-from spotipy.oauth2 import SpotifyOAuth
+from spotipy.oauth2 import SpotifyPKCE
 
 import time # for sleep
 import types
+from typing import Optional
+
 import signal # for graceful shutdown
 import sys
 from tqdm import tqdm # for Loading bar
 
-# SPOTIFY DEV API CLIENT APP LOGIN
-import os
-sp = spotipy.Spotify(auth_manager=SpotifyOAuth(
-    client_id=os.environ["SPOTIPY_CLIENT_ID"],
-    client_secret=os.environ["SPOTIPY_CLIENT_SECRET"],
-    redirect_uri=os.environ.get("SPOTIPY_REDIRECT_URI", "http://127.0.0.1:8888/callback"),
+# LOGIN PERFORMED HERE
+# ENTER YOUR CREDENTIALS INSIDE config.py
+from config import CLIENT_ID, REDIRECT_URI
+
+sp = spotipy.Spotify(auth_manager=SpotifyPKCE(
+    client_id=CLIENT_ID,
+    redirect_uri=REDIRECT_URI,
     scope="user-library-read playlist-read-private playlist-read-collaborative"
 ))
-
 # Handles CTRL+C
 def handle_interrupt(sig: int, frame: types.FrameType) :
     print("\nscraper stopped mid-progress. Bye bye....( ╥﹏╥) ノシ")
@@ -42,6 +44,47 @@ def load_songs(api_results: dict) -> list:
 
     return track_list
 
+
+# Converts a single song into a csv row info
+def convert_track_to_csv(item: dict) -> Optional[list[str]]:
+    track = item.get('track')
+    # Added at is the date and time of when added
+    added_at = item.get("added_at", "")
+
+    # Empty track
+    if track is None:
+        return None
+
+    # Podcast
+    if track.get("type") != "track":
+        return None
+
+    # Local tracks are written with placeholder info.
+    if track.get('is_local'):
+        return [
+            track.get('name', 'unknown'),
+            'local file',
+            'local file',
+            added_at
+        ]
+
+    name = track.get("name")
+    artists = track.get("artists") or []
+    album = track.get("album") or {}
+
+    if not name:
+        return None
+
+    artist_names = [artist.get("name", "unknown artist") for artist in artists]
+    album_name = album.get("name", "unknown album")
+
+    return [
+        name,
+        ", ".join(artist_names) if artist_names else "unknown artist",
+        album_name,
+        added_at
+    ]
+
 # converts a single playlist into a standalone csv file with metadata
 def convert_csv(playlist_name: str, track_list: list) -> None:
     # sanitize playlist name for file formatting
@@ -51,28 +94,12 @@ def convert_csv(playlist_name: str, track_list: list) -> None:
             writer = csv.writer(playlist_f)
             writer.writerow(['title', 'artist', 'album', 'added_at'])
             for item in track_list:
-                track = item.get('track')
+                row = convert_track_to_csv(item)
 
-                # Local tracks are written with placeholder info.
-                if track.get('is_local'):
-                    writer.writerow([
-                        track.get('name', 'unknown'),
-                        'local file',
-                        'local file',
-                        item['added_at']
-                    ])
+                if row is None:
                     continue
 
-                # makes sure track is actually valid before writing, else it just skips
-                if track.get('name') and track.get('artists') and track.get('album'):
-                    writer.writerow([
-                        track['name'],
-                        ', '.join([artist['name'] for artist in track['artists']]),
-                        track['album']['name'],
-                        item['added_at']
-                    ])
-                else:
-                    print(f"ERROR with track ({track.get('name', 'unknown')}). Skipping...")
+                writer.writerow(row)
     except IOError as e:
         print(f"failed to open file: {e}")
 

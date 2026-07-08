@@ -14,12 +14,11 @@ Before running the script:
 2. Login with your Spotify account. After you have done so, You should be able to click your profile name (top right of page) and see _Dashboard._
 3. Click Create app -> name it anything you want. Mine is named "spoti-scraper"
 4. View your newly created app in dashboard. We will take 3 things from here to use the script:
-5. Copy your **Client ID**, **Client Secret**, and **Redirect URL** into the respective fields in .env.example. **remove .example** from the file name.
+5. Copy your **Client ID**, and **Redirect URL** into the respective fields in config.py example. **remove .example** from the file name.
 6. Make sure your client ID,  client secret and redirect URL are in quotes.
-7. Done! Now just execute run.sh
-
-```bash
-bash ./run.sh
+7. Done! Now just execute:
+```
+python3 main.py
 ```
 
 ## Contributing
